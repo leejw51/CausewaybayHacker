@@ -244,6 +244,9 @@ const FACE_FILES: Record<string, string | FaceSubset[]> = {
     },
   ],
   Unifont: "/fonts/unifont.woff2",
+  // The Latin cut only (Basic Latin to Latin Extended-A, so Czech is in it):
+  // code is ASCII, and the game's own faces stand behind it for the rest.
+  OpenMono: "/fonts/OpenMono-Regular-Latin.woff2",
   NunitoSans: [
     {
       file: "/fonts/NunitoSans-Latin.woff2",
@@ -519,6 +522,7 @@ export const CODE_FACES = [
   "radon",
   "plexmono",
   "unifont",
+  "openmono",
 ] as const;
 export type CodeFace = (typeof CODE_FACES)[number];
 
@@ -564,6 +568,8 @@ export const CODE_FACE_SCALE: Record<CodeFace, number> = {
   plexmono: 0.8,
   // GNU Unifont: the 8x16 cell of DOS VGA, cap 0.625 em.
   unifont: 0.85,
+  // OpenMono (opencode.ai's face, cut from Iosevka): cap 0.69 em, advance 0.6 em.
+  openmono: 0.8,
 };
 
 /** What to call each on the button. Its own name, not a description. */
@@ -585,6 +591,7 @@ export const CODE_FACE_NAME: Record<CodeFace, string> = {
   radon: "RADON HANDWRITING",
   plexmono: "PLEX MONO",
   unifont: "UNIFONT",
+  openmono: "OPENMONO",
 };
 
 /**
@@ -610,6 +617,7 @@ const CODE_FACE_WEIGHT: Record<CodeFace, string> = {
   radon: "normal",
   plexmono: "normal",
   unifont: "normal",
+  openmono: "normal",
 };
 
 /** The family each code face is fetched as, for the ones `style.css` lacks. */
@@ -634,6 +642,7 @@ const CODE_FACE_FAMILY: Record<CodeFace, string | null> = {
   radon: "MonaspaceRadon",
   plexmono: "PlexMono",
   unifont: "Unifont",
+  openmono: "OpenMono",
 };
 
 let codeFace: CodeFace = "game";

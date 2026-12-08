@@ -93,6 +93,7 @@ describe("the files", () => {
       "VictorMono-OFL.txt",
       "FantasqueSansMono-OFL.txt",
       "Monaspace-OFL.txt",
+      "OpenMono-OFL.txt",
       "OFL-ibm-plex-mono.txt",
       "unifont-LICENSE.txt",
       "NunitoSans-LICENSE.txt",

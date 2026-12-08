@@ -38,6 +38,12 @@ MonaspaceRadon-Regular.woff2
                            https://github.com/githubnext/monaspace  SIL OFL 1.1   Monaspace-OFL.txt
                            Converted from the release .otf to WOFF2; otherwise unmodified.
 
+OpenMono-Regular-Latin.woff2
+                           OpenMono Nerd v1.001 (regular, Latin subset), Anomaly,
+                           from Iosevka by Belleve Invis, https://opencode.ai/font
+                                                                SIL OFL 1.1   OpenMono-OFL.txt
+                           Shipped as served by opencode.ai; renamed only.
+
 ---- From FruitNation Messenger ----------------------------------------------
 
 Copied unmodified from FruitNation Messenger's font pack (its CREDITS.txt
