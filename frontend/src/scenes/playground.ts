@@ -5496,6 +5496,11 @@ export class PlaygroundScene implements Scene {
     const lead = filterW + flowGap;
     const filtering = this.tools.query.trim() !== "";
     const widthOf = (labels: string[]) => labels.reduce((a, l) => a + box(l)[0] + flowGap, 0);
+    // The work buttons are drawn at `fitBox` — the widest label each can wear
+    // (AUTO-RUN ON/OFF) — so they are measured by it too. Measured by the
+    // label on show, the row came out narrower than it is drawn, and AGENT
+    // was painted over the first language.
+    const coreW = () => core.reduce((a, c) => a + fitBox(box, c)[0] + flowGap, 0);
 
     // Spill the toolbar's less-used buttons into MORE until it fits on one
     // row beside the folded language and MORE itself: FORMAT first (it has
@@ -5505,7 +5510,7 @@ export class PlaygroundScene implements Scene {
       const fixedRight = widthOf([`${t(`pg.${this.held.lang}` as "pg.rust")} ▾`, moreItem.label]);
       const spill = ["format", "agent", "console", "code", "hint"];
       for (const id of spill) {
-        if (lead + widthOf(core.map((c) => c.label)) + fixedRight <= iw) break;
+        if (lead + coreW() + fixedRight <= iw) break;
         const i = core.findIndex((c) => c.id === id);
         if (i >= 0) more = [core.splice(i, 1)[0], ...more];
       }
@@ -5515,7 +5520,7 @@ export class PlaygroundScene implements Scene {
     let toolbarH = rowH;
     const placeRow = (y: number) => {
       // Left: the work. Right: the languages and MORE, flush to the edge.
-      const leftW = lead + widthOf(core.map((c) => c.label));
+      const leftW = lead + coreW();
       let shown = langs;
       this.langsFolded = false;
       const rightW = () => widthOf([...shown.map((l) => l.label), moreItem.label]);
