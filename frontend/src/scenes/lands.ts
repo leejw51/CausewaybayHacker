@@ -154,6 +154,9 @@ export interface RoadColumn {
   tight: boolean;
 }
 
+/** How much of a tight column's spare height the playground tile takes. */
+const TILE_SHARE = 0.6;
+
 export function roadColumn(
   panel: Rect,
   roads: number,
@@ -203,7 +206,15 @@ export function roadColumn(
     }
     return { record, rows, cols, rowH };
   };
-  const tileH = tight ? playH : Math.max(playH, tileFull);
+  // Tight is not all-or-nothing: of what the roads at their floor would
+  // leave over, the tile takes the larger share and the roads keep the rest
+  // (their emblems need more than the floor). It only comes down to a
+  // button's height when there is nothing to share. A lead the size of a
+  // road reads as one more road.
+  const spare = Math.max(0, h - fixed - gap - playH);
+  const tileH = tight
+    ? Math.min(Math.max(playH, tileFull), playH + Math.floor(spare * TILE_SHARE))
+    : Math.max(playH, tileFull);
   const laid = lay(tileH, roads);
   // A phone held sideways: even three abreast the roads come out shorter
   // than their names. The tile gives up its band and takes the first cell
@@ -535,9 +546,21 @@ export class LandsScene implements Scene {
     const [x, y, w, h] = rect;
     const hover = this.landBtns.hovered === "playground";
     const lit = hover ? 1 : 0;
-    fill(g, Theme.ink, x, y, w, h);
-    fill(g, Theme.coin, x + 2, y + 2, w - 4, h - 4, 0.35 + 0.65 * lit);
-    fill(g, Theme.navy, x + 4, y + 4, w - 8, h - 8, 0.97);
+    // A rounded plate with a gold rim, like the roads under it: the square
+    // frame was the one hard-cornered box left on a screen of rounded ones.
+    const rad = Math.round(Math.min(14 * s, h * 0.28));
+    const rim = Math.max(2, Math.round(2 * s));
+    roundRect(g, x, y, w, h, rad);
+    g.fillStyle = css(Theme.navy, 0.97);
+    g.fill();
+    g.save();
+    g.shadowColor = css(Theme.coin, 0.35 + 0.45 * lit);
+    g.shadowBlur = Math.round((6 + 10 * lit) * s);
+    roundRect(g, x + rim / 2, y + rim / 2, w - rim, h - rim, rad - rim / 2);
+    g.lineWidth = rim;
+    g.strokeStyle = css(Theme.coin, 0.55 + 0.45 * lit);
+    g.stroke();
+    g.restore();
     const inset = Math.round(6 * s);
     const art = this.app.assets?.picture("emblem_playground");
     const abox = this.app.assets?.box.get("emblem_playground");
@@ -556,6 +579,10 @@ export class LandsScene implements Scene {
       const bx = x + w - bw - inset;
       const by = y + inset + (bandH - bh);
       if (winW > Math.round(24 * s)) {
+        g.save();
+        // Inside the rim's curve, so the desk does not poke out of a corner.
+        roundRect(g, x + rim, y + rim, w - rim * 2, h - rim * 2, Math.max(0, rad - rim));
+        g.clip();
         clipped(g, winX, y + inset, winW, bandH, () => {
           g.save();
           g.globalAlpha = 0.7 + 0.3 * lit;
@@ -580,6 +607,7 @@ export class LandsScene implements Scene {
             g.drawImage(ship, sx, sy, size, size);
           }
         });
+        g.restore();
       }
       textW = gutter - inset * 2;
     }
@@ -1256,11 +1284,12 @@ export class LandsScene implements Scene {
         tileFull,
         textH,
       );
-      const tight = col.tight;
       const rowH = col.rows[0]?.[3] ?? floorH;
 
       // The tile, first.
-      this.drawPlaygroundTile(g, col.tile, s, tight);
+      // Title only when the tile is down to a button; anything taller has
+      // room for the coder and, if it fits, the sentence.
+      this.drawPlaygroundTile(g, col.tile, s, col.tile[3] < Math.round(playH * 1.35));
       this.landBtns.add({
         id: "playground",
         rect: col.tile,

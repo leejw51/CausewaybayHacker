@@ -5498,11 +5498,12 @@ export class PlaygroundScene implements Scene {
     const widthOf = (labels: string[]) => labels.reduce((a, l) => a + box(l)[0] + flowGap, 0);
 
     // Spill the toolbar's less-used buttons into MORE until it fits on one
-    // row beside the folded language and MORE itself: AGENT first, then
-    // FORMAT, CONSOLE, CODE and last HINT. RUN, AUTO-RUN and SAVE always stay.
+    // row beside the folded language and MORE itself: FORMAT first (it has
+    // CTRL+SHIFT+F, the only one of these with a chord of its own), then
+    // AGENT, CONSOLE, CODE and last HINT. RUN, AUTO-RUN and SAVE always stay.
     {
       const fixedRight = widthOf([`${t(`pg.${this.held.lang}` as "pg.rust")} ▾`, moreItem.label]);
-      const spill = ["agent", "format", "console", "code", "hint"];
+      const spill = ["format", "agent", "console", "code", "hint"];
       for (const id of spill) {
         if (lead + widthOf(core.map((c) => c.label)) + fixedRight <= iw) break;
         const i = core.findIndex((c) => c.id === id);
