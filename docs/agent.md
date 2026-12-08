@@ -12,7 +12,8 @@ the wire and the schema once they land.
 ## 1. The rules that shape everything
 
 1. **The model is called only when a person presses something.** ASK, WRITE,
-   REVIEW and IMAGE each cost one round trip. Everything the agent does on its
+   REVIEW and IMAGE each cost one round trip, and so does the playground's
+   HINT (§1a). Everything the agent does on its
    own — flying, peeking at the caret, the tips, "you have four `unwrap()`s in
    here", the sentence about the construct the caret is standing in, and the
    grey text finishing the line — is local logic with no network in it. The
@@ -34,6 +35,30 @@ the wire and the schema once they land.
    the pad's source and `snippet.json`; it grows `chat.jsonl` (every message,
    one per line) and `photos/<message_id>.<ext>`. The database holds the same
    messages for listing and search; the folder is the human-readable mirror.
+
+### 1a. HINT: the ask that cannot touch the file
+
+The playground's HINT button asks the same provider, with the same key and
+model, how to fix what is in the editor — and shows the answer in a popover
+over the editor that closes at a touch anywhere (or ESC). It is deliberately
+not the AGENT panel's ask:
+
+- **No tools go out** (`ai/hint.ts`, `tools: []`), so there is no `edit_code`
+  or `write_code` to call and the buffer is never changed. The reply is not
+  noted into the file as a comment either. The person reads it and fixes it.
+- **Not in the room.** A hint is read and closed; it is not posted to the
+  pad's chat and is not part of the session's transcript.
+- **In the language on screen.** The prompt names the interface language
+  (`localeInfo().english`) and asks for the answer in it, in the same call;
+  code, identifiers and the compiler's own messages stay as they are.
+- **What goes in:** the numbered source, STDIN, and the last RUN's outcome,
+  stderr and stdout — marked stale when the text has been edited since.
+
+The popover is DOM on the overlay (`ui/hint.ts`, `.cwb-hintpop` in
+`style.css`), for the reason every field over the editor is. Its particles
+are the screen's own `CodeFx`, lifted over the card while it is up: a
+shockwave off the button, a burst when the answer lands, a puff when it is
+dismissed. FX OFF plays none of them; CALM plays them smaller than FULL.
 
 ## 2. Providers and models
 

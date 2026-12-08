@@ -98,6 +98,9 @@ import {
 import { RetroScreen } from "../gfx/retroscreen";
 import { drawMonitor } from "../ui/monitor";
 import { Coder } from "../ui/agent/coder";
+import { HintPop } from "../ui/hint";
+import { askHint } from "../ai/hint";
+import { needsKey, PROVIDER_NAME, readKey, readModel, readProvider } from "../ai/prefs";
 import {
   CODE_FACE_NAME,
   CODE_FACES,
@@ -126,7 +129,7 @@ import { clipMessage, copyText, readText } from "../ui/clip";
 import { LogBuffer } from "../net/logbuf";
 import { WireError } from "../net/client";
 import { isLang, LANGS, playerText } from "../net/protocol";
-import { onLocale, t, tEn } from "../i18n";
+import { localeInfo, onLocale, t, tEn } from "../i18n";
 import type { Lang, PlaygroundRun, RunStage, SnippetBrief, Snippet } from "../net/protocol";
 import { LandsScene } from "./lands";
 import {
@@ -780,6 +783,12 @@ export class PlaygroundScene implements Scene {
   private attemptId: string | null = null;
   private log = new LogBuffer("");
   private result: PlaygroundRun | null = null;
+  /** The text `result` is the answer to, so HINT can say if it has moved on. */
+  private resultFor = "";
+  /** HINT's popover while it is up, the ask behind it, and the pad it is about. */
+  private hintPop: HintPop | null = null;
+  private hintAbort: AbortController | null = null;
+  private hintPad = -1;
   /** What the *run* said. The output panel is its and nothing else's. */
   private status = "";
   /**
@@ -1811,6 +1820,7 @@ export class PlaygroundScene implements Scene {
     showComputer(false);
     this.coder?.leave();
     this.coder = null;
+    this.hintPop?.destroy();
     this.stdinOverlay?.destroy();
     this.nameOverlay?.destroy();
     this.searchOverlay?.destroy();
@@ -2214,6 +2224,7 @@ export class PlaygroundScene implements Scene {
         await new Promise((r) => setTimeout(r, held));
       }
       this.result = res.run;
+      this.resultFor = source;
       // The log streamed in pinned to its tail; the answer is read from the
       // top, and scrolling back up after every RUN was the chore.
       this.outputToTop = true;
@@ -2280,6 +2291,111 @@ export class PlaygroundScene implements Scene {
             : t("quest.formatSilent");
     } finally {
       this.formatting = false;
+    }
+  }
+
+  /**
+   * HINT: ask the coder how to fix what is in the editor, and show the answer
+   * in a popover that goes at a touch (`ui/hint.ts`).
+   *
+   * **It does not change the file.** The ask goes out with no tools
+   * (`ai/hint.ts`) and outside the room, so there is no edit for it to make
+   * and no comment for it to leave — the person reads it and does the fixing.
+   * The answer is in the language the screen is in. One round trip, and only
+   * because the button was pressed (docs/agent.md §1).
+   */
+  private async hint(): Promise<void> {
+    // A press while one is up is the touch that closes it.
+    if (this.hintPop) return this.hintPop.close();
+    const source = this.editor?.source ?? this.held.source;
+    const provider = readProvider();
+    const key = readKey(provider);
+    const model = readModel(provider);
+    const from = this.buttonAt("hint");
+    // The show follows FX, but not the way typing's does: this is one press
+    // a person made on purpose, so CALM gets it too, smaller. OFF gets none.
+    const show = this.fxLevel !== "off" && !this.zen;
+    const loud = show && this.fxLevel === "full";
+    this.moreOpen = false;
+    const pop = new HintPop(
+      this.app.overlay,
+      this.app.layout,
+      {
+        title: t("pg.hintTitle"),
+        by: t("agent.provider", { name: PROVIDER_NAME[provider], model }),
+        thinking: t("pg.hintThinking"),
+        close: t("pg.hintClose"),
+      },
+      from,
+      (at) => {
+        // Closed, by a touch or by the screen: the ask goes with it.
+        if (this.hintPop !== pop) return;
+        this.hintPop = null;
+        this.hintAbort?.abort();
+        this.hintAbort = null;
+        if (at) {
+          this.app.chip.blip();
+          if (show) this.fx?.play(burstPlan(at[0], at[1], loud ? 30 : 16));
+        }
+      },
+    );
+    this.hintPop = pop;
+    this.hintPad = this.padSerial;
+    if (!source.trim()) {
+      pop.fail(t("pg.hintEmpty"));
+      this.app.chip.fail();
+      return;
+    }
+    if (!key && needsKey(provider)) {
+      pop.fail(t("pg.hintNoKey", { provider: PROVIDER_NAME[provider] }));
+      this.app.chip.fail();
+      return;
+    }
+    this.app.chip.select();
+    if (from && show) {
+      this.playfx?.launch(from[0], from[1], Theme.cyan);
+      this.fx?.play(shockPlan(from[0], from[1], loud ? 80 : 56, Theme.cyan));
+    }
+    const abort = new AbortController();
+    this.hintAbort = abort;
+    const run = this.result && this.result.outcome !== "cancelled" ? this.result : null;
+    try {
+      const text = await askHint({
+        provider,
+        key,
+        model,
+        lang: this.held.lang,
+        source,
+        stdin: this.stdinEl.value,
+        run: run && {
+          outcome: run.outcome,
+          stdout: run.stdout,
+          stderr: run.stderr,
+          exit_code: run.exit_code,
+          stale: this.resultFor !== source,
+        },
+        answerIn: localeInfo().english,
+        signal: abort.signal,
+        onText: (soFar) => pop.stream(soFar),
+      });
+      if (!pop.open) return;
+      if (!text) {
+        pop.fail(t("pg.hintNothing"));
+        this.app.chip.fail();
+        return;
+      }
+      pop.done(text);
+      this.app.chip.coin();
+      const at = pop.centre();
+      if (at && show) this.fx?.play(burstPlan(at[0], at[1], loud ? 44 : 24));
+    } catch (e) {
+      // Closed mid-answer: the abort is ours and there is nobody to tell.
+      if (!pop.open) return;
+      const why = e instanceof Error ? e.message : String(e);
+      pop.fail(t("agent.failed", { why: why.slice(0, 160) }));
+      this.app.chip.fail();
+    } finally {
+      if (this.hintAbort === abort) this.hintAbort = null;
     }
   }
 
@@ -2793,6 +2909,7 @@ export class PlaygroundScene implements Scene {
     }
     if (hit.id === "run") this.runOrStop();
     else if (hit.id === "format") void this.format();
+    else if (hit.id === "hint") void this.hint();
     else if (hit.id === "save") void this.save();
     else if (hit.id === "new") void this.fresh();
     else if (hit.id === "delete") void this.remove();
@@ -2842,6 +2959,10 @@ export class PlaygroundScene implements Scene {
     this.retro?.frame(dt);
     this.coder?.syncRoom();
     this.coder?.update(dt);
+    // A hint is about the pad it was asked on, and must not sit over the
+    // question another device's save asks, or over CONSOLE.
+    if (this.hintPop && (this.hintPad !== this.padSerial || this.conflict || this.zen))
+      this.hintPop.destroy();
     this.benchIn.update(dt);
     this.listIn.update(dt);
     // Clamped here rather than in the wheel handler, for the same reason
@@ -3536,6 +3657,7 @@ export class PlaygroundScene implements Scene {
       ...(this.app.client.canFormat(this.land)
         ? [{ id: "format", label: t("pg.format"), dim: this.formatting }]
         : []),
+      { id: "hint", label: t("pg.hint"), strong: this.hintPop !== null },
       { id: "agent", label: t("agent.button"), strong: this.coder?.open ?? false },
       { id: "console", label: t("pg.console") },
       // The editor's own history, as buttons — for a phone, where there is
@@ -3824,6 +3946,7 @@ export class PlaygroundScene implements Scene {
       { id: "undo", label: t("quest.undo"), dim: !this.editor?.canUndo },
       { id: "redo", label: t("quest.redo"), dim: !this.editor?.canRedo },
       { id: "console", label: t("pg.console") },
+      { id: "hint", label: t("pg.hint"), strong: this.hintPop !== null },
       { id: "agent", label: `✦ ${t("agent.button")}`, strong: this.coder?.open ?? false },
     ];
     const more = [
@@ -4660,6 +4783,7 @@ export class PlaygroundScene implements Scene {
       ...this.fontItems(),
     ];
     const optional = [
+      { id: "hint", label: t("pg.hint"), strong: this.hintPop !== null },
       { id: "agent", label: t("agent.button") },
       { id: "poster", label: t("pg.poster"), dim: this.postering },
       { id: "reader", label: t("pg.reader") },
@@ -5358,6 +5482,7 @@ export class PlaygroundScene implements Scene {
       { id: "save", label: this.dirty ? t("pg.saveDirty") : t("pg.save") },
       { id: "code", label: t("pg.code") },
       { id: "console", label: t("pg.console") },
+      { id: "hint", label: t("pg.hint"), strong: this.hintPop !== null },
       { id: "agent", label: t("agent.button") },
     ];
     let more = this.moreItems();
@@ -5374,10 +5499,10 @@ export class PlaygroundScene implements Scene {
 
     // Spill the toolbar's less-used buttons into MORE until it fits on one
     // row beside the folded language and MORE itself: AGENT first, then
-    // FORMAT, CONSOLE and CODE. RUN, AUTO-RUN and SAVE always stay.
+    // FORMAT, CONSOLE, CODE and last HINT. RUN, AUTO-RUN and SAVE always stay.
     {
       const fixedRight = widthOf([`${t(`pg.${this.held.lang}` as "pg.rust")} ▾`, moreItem.label]);
-      const spill = ["agent", "format", "console", "code"];
+      const spill = ["agent", "format", "console", "code", "hint"];
       for (const id of spill) {
         if (lead + widthOf(core.map((c) => c.label)) + fixedRight <= iw) break;
         const i = core.findIndex((c) => c.id === id);

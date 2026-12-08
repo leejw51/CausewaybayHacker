@@ -791,3 +791,356 @@ body {
     0 0 10px rgba(255, 70, 50, 0.8),
     0 3px 0 #5a0a00;
 }
+
+/* -- HINT (ui/hint.ts): what the coder said, over the editor, until touched.
+   A veil across the screen — it is what takes the press that closes it —
+   and one card. The card flies out of the button (`--cwb-from-x/y`) and
+   switches on like a tube; a beam sweeps it once; the border breathes while
+   the answer is arriving; dismissed, it switches off to a line and a dot. */
+.cwb-hintpop {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(5, 6, 15, 0.3), rgba(5, 6, 15, 0.62));
+  cursor: pointer;
+  touch-action: pan-y;
+  animation: cwb-hint-veil 0.22s ease-out both;
+}
+/* While a hint is up the screen's particles (`ui/codefx.ts`) play over it,
+   not under: the shockwave off the button and the burst when the answer
+   lands are part of the card arriving. Untouchable either way. */
+#overlay:has(.cwb-hintpop) .cwb-codefx {
+  z-index: 21;
+}
+.cwb-hintpop.cwb-out {
+  pointer-events: none !important;
+  animation: cwb-hint-veil 0.24s ease-in reverse both;
+}
+.cwb-hintpop-card {
+  --cwb-from-x: 0px;
+  --cwb-from-y: 24px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  max-height: min(72%, 560px);
+  overflow: hidden;
+  border-radius: 12px;
+  border: 2px solid #50d8f8;
+  background:
+    repeating-linear-gradient(0deg, rgba(80, 216, 248, 0.045) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(18, 24, 70, 0.97), rgba(9, 11, 34, 0.98));
+  color: #fcecc8;
+  box-shadow:
+    0 0 0 2px #05060f,
+    0 0 26px 2px rgba(80, 216, 248, 0.5),
+    0 14px 40px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+.cwb-hintpop-card.cwb-in {
+  animation:
+    cwb-hint-on 0.46s cubic-bezier(0.2, 0.9, 0.25, 1) both,
+    cwb-hint-breathe 1.5s ease-in-out 0.46s infinite;
+}
+/* The answer is in: the breathing settles, with one gold flash to say so. */
+.cwb-hintpop-card.cwb-in[data-state="done"] {
+  animation:
+    cwb-hint-on 0.46s cubic-bezier(0.2, 0.9, 0.25, 1) both,
+    cwb-hint-land 0.7s ease-out both;
+}
+.cwb-hintpop-card.cwb-in[data-state="fail"] {
+  border-color: #d82800;
+  animation:
+    cwb-hint-on 0.46s cubic-bezier(0.2, 0.9, 0.25, 1) both,
+    cwb-hint-shake 0.36s steps(6) both;
+  box-shadow:
+    0 0 0 2px #05060f,
+    0 0 26px 2px rgba(216, 40, 0, 0.55),
+    0 14px 40px rgba(0, 0, 0, 0.6);
+}
+.cwb-hintpop.cwb-out .cwb-hintpop-card {
+  animation: cwb-hint-off 0.24s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+.cwb-hintpop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 10px;
+  border-bottom: 2px solid rgba(80, 216, 248, 0.28);
+  font-family: "PressStart2P", var(--cwb-body, monospace);
+}
+.cwb-hintpop-title {
+  font-size: 13px;
+  color: #f8d030;
+  text-shadow:
+    0 0 10px rgba(248, 208, 48, 0.8),
+    0 2px 0 #5a4300;
+  animation: cwb-hint-title 0.5s steps(5) 0.2s both;
+}
+.cwb-hintpop-title::before {
+  content: "\2726  ";
+  color: #f878a8;
+}
+.cwb-hintpop-by {
+  font-family: var(--cwb-body, "VT323", ui-monospace, monospace);
+  font-size: 15px;
+  color: #50d8f8;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cwb-hintpop-body {
+  padding: 14px 16px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  font-family: var(--cwb-body, "VT323", ui-monospace, monospace);
+  font-size: clamp(18px, 2.3vmin, 23px);
+  line-height: 1.38;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cwb-hintpop-body code {
+  font-family: var(--cwb-code, "VT323", ui-monospace, monospace);
+  font-size: 0.88em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  color: #7ee0a0;
+  background: rgba(0, 168, 68, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(126, 224, 160, 0.25);
+}
+.cwb-hintpop-card[data-state="fail"] .cwb-hintpop-body {
+  color: #ff9a88;
+}
+.cwb-hintpop-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: #50d8f8;
+  box-shadow: 0 0 10px rgba(80, 216, 248, 0.9);
+  animation: cwb-hint-blink 0.7s steps(2) infinite;
+}
+.cwb-hintpop-wait {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  min-height: 2.2em;
+  color: #50d8f8;
+}
+.cwb-hintpop-wait i {
+  width: 10px;
+  height: 10px;
+  margin-bottom: 0.3em;
+  background: #f8d030;
+  box-shadow: 0 0 10px rgba(248, 208, 48, 0.85);
+  animation: cwb-hint-hop 0.72s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+.cwb-hintpop-wait i:nth-child(2) {
+  background: #50d8f8;
+  box-shadow: 0 0 10px rgba(80, 216, 248, 0.85);
+  animation-delay: 0.12s;
+}
+.cwb-hintpop-wait i:nth-child(3) {
+  background: #f878a8;
+  box-shadow: 0 0 10px rgba(248, 120, 168, 0.85);
+  animation-delay: 0.24s;
+}
+.cwb-hintpop-wait span {
+  margin-left: 6px;
+}
+.cwb-hintpop-foot {
+  padding: 8px 14px 11px;
+  text-align: center;
+  /* The body face, not the pixel one: it has to be readable in Hangul and
+     Han at this size, and Press Start 2P has neither. */
+  font-family: var(--cwb-body, "VT323", ui-monospace, monospace);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: #786858;
+  animation: cwb-hint-foot 1.6s ease-in-out 0.8s infinite;
+}
+/* The beam: one pass of light down the card as it comes on. */
+.cwb-hintpop-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(80, 216, 248, 0.16) 70%,
+    rgba(252, 236, 200, 0.42) 98%,
+    transparent
+  );
+  opacity: 0;
+  animation: cwb-hint-beam 0.75s ease-out 0.3s both;
+}
+@keyframes cwb-hint-veil {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cwb-hint-on {
+  0% {
+    opacity: 0;
+    transform: translate(var(--cwb-from-x), var(--cwb-from-y)) scale(0.08, 0.02);
+    filter: brightness(4);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(calc(var(--cwb-from-x) * 0.12), calc(var(--cwb-from-y) * 0.12))
+      scale(1.06, 0.05);
+    filter: brightness(3);
+  }
+  72% {
+    transform: translate(0, 0) scale(0.985, 1.05);
+    filter: brightness(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+@keyframes cwb-hint-off {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04, 0.03);
+    filter: brightness(4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.02, 0.02);
+    filter: brightness(6);
+  }
+}
+@keyframes cwb-hint-breathe {
+  0%,
+  100% {
+    border-color: #50d8f8;
+    box-shadow:
+      0 0 0 2px #05060f,
+      0 0 22px 1px rgba(80, 216, 248, 0.45),
+      0 14px 40px rgba(0, 0, 0, 0.6);
+  }
+  50% {
+    border-color: #f878a8;
+    box-shadow:
+      0 0 0 2px #05060f,
+      0 0 38px 6px rgba(248, 120, 168, 0.55),
+      0 14px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+@keyframes cwb-hint-land {
+  0% {
+    border-color: #fcecc8;
+    box-shadow:
+      0 0 0 2px #05060f,
+      0 0 60px 14px rgba(248, 208, 48, 0.85),
+      0 14px 40px rgba(0, 0, 0, 0.6);
+  }
+  100% {
+    border-color: #f8d030;
+    box-shadow:
+      0 0 0 2px #05060f,
+      0 0 24px 2px rgba(248, 208, 48, 0.4),
+      0 14px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+@keyframes cwb-hint-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: -7px 0;
+  }
+  40% {
+    translate: 6px 0;
+  }
+  60% {
+    translate: -4px 0;
+  }
+  80% {
+    translate: 3px 0;
+  }
+}
+@keyframes cwb-hint-title {
+  from {
+    opacity: 0;
+    letter-spacing: 0.6em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0;
+  }
+}
+@keyframes cwb-hint-beam {
+  0% {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(300%);
+  }
+}
+@keyframes cwb-hint-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes cwb-hint-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-13px) scale(1.15);
+  }
+}
+@keyframes cwb-hint-foot {
+  50% {
+    color: #50d8f8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cwb-hintpop-card.cwb-in,
+  .cwb-hintpop-card.cwb-in[data-state="done"],
+  .cwb-hintpop-card.cwb-in[data-state="fail"] {
+    animation: cwb-hint-veil 0.15s ease-out both;
+  }
+  .cwb-hintpop.cwb-out .cwb-hintpop-card {
+    animation: cwb-hint-veil 0.15s ease-in reverse both;
+  }
+  .cwb-hintpop-beam,
+  .cwb-hintpop-title,
+  .cwb-hintpop-foot,
+  .cwb-hintpop-wait i,
+  .cwb-hintpop-caret {
+    animation: none;
+  }
+}
