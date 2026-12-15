@@ -27,7 +27,9 @@ export class AgentLayer {
 
   /** How present the layer is, 0..1, on top of its own fade-in. */
   setAlpha(a: number): void {
-    const v = a >= 1 ? "" : String(Math.max(0, a).toFixed(3));
+    // Always a number: an empty value removes the property, and the CSS
+    // fallback `var(--cwb-presence, 0)` would then hide a fully present coder.
+    const v = a >= 1 ? "1" : String(Math.max(0, a).toFixed(3));
     if (this.canvas.style.getPropertyValue("--cwb-presence") !== v)
       this.canvas.style.setProperty("--cwb-presence", v);
   }

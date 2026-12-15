@@ -596,10 +596,11 @@ export class LandsScene implements Scene {
           grad.addColorStop(1, css(Theme.navy, 0));
           g.fillStyle = grad;
           g.fillRect(fx, by, fw, bh);
-          // The coder, hovering over the desk, engine on. Only while the
-          // tile is tall enough for a figure to read as one.
+          // The coder, hovering over the desk, engine on, at any tile height:
+          // it is sized from the band, so a short tile has a smaller coder
+          // rather than none (a short browser window used to lose it).
           const ship = this.app.assets?.picture("agent_coder");
-          if (ship && !tight) {
+          if (ship) {
             const size = Math.round(bandH * 0.62);
             const bob = Math.sin(this.t * 2.4) * Math.max(1, size * 0.05);
             const sx = Math.max(winX, bx) + Math.round(size * 0.35);
